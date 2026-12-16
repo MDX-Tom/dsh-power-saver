@@ -1,0 +1,156 @@
+<h1 align="center">🔋 dsh-power-saver</h1>
+
+<p align="center">
+  DeepSeek Harness (DSH) 前台节能降耗插件 — 精准消除任务运行期 GPU / 光栅化 / WindowServer 异常高耗电
+</p>
+
+<p align="center">
+  <img alt="DSH Plugin" src="https://img.shields.io/badge/DSH-Plugin-4c6ef5?style=flat-square" />
+  <img alt="Node.js 22+" src="https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=node.js&logoColor=white" />
+  <img alt="Cordis" src="https://img.shields.io/badge/Cordis-Ready-blueviolet?style=flat-square" />
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" /></a>
+</p>
+
+<p align="center">
+  <strong>简体中文</strong> · <a href="README_EN.md">English</a>
+</p>
+
+> [!IMPORTANT]
+> **本插件不改动 macOS 系统全局辅助功能设置，也不修改 DSH 安装包，以零轮询、哈希无关的纯 CSS 样式层精准切断前台运行任务时的 GPU 与 `WindowServer` 高能耗。**
+>
+> 在 Apple Silicon + 120Hz ProMotion 广色域屏幕上，无需把 DSH 切到后台，即可在前台挂机跑长任务时显著降低发热与掉电速度。
+
+---
+
+## 插件用途
+
+在 macOS（尤其是配备 120Hz ProMotion Liquid Retina XDR 显示屏的 MacBook Pro）上使用 DeepSeek Harness 桌面端时，用户普遍会遇到一个典型现象：**窗口放在前台且正在跑任务时耗电飙升，一旦切到后台或任务结束立刻恢复正常**。
+
+通过 `ps -M` / `sample` 实时采样与对 Electron 渲染管线的剖析发现，任务后端（`dsh-desktop-host`）CPU 占用不足 **0.5%**，真正吃电的是**仅在任务运行期挂载的 4 组前端渲染特效与全窗透明毛玻璃的叠加**：
+
+1. **20 FPS APNG 作为 CSS `mask`（`RunningWhaleTail`）**：60 帧、50ms/帧的 `running-whale@2x.png` 作为 alpha mask，Chromium 无法将其完全下沉到合成线程，每 50ms 触发一次主线程失效 → 唤醒 8 个光栅化工作线程重建零拷贝 `IOSurface` → `CrGpuMain` 持续执行 `CA::Transaction::commit()` 与 Display P3 ColorSync ICC 校验。
+2. **32 FPS 双 DOM + `mask-image` 扫光（`TextShimmer`）**：运行状态栏与每个运行中的工具行/思考行复制整段文本并叠加移动的渐变 mask，迫使 GPU 每秒执行 32 次离屏遮罩合成。
+3. **120Hz 多粒子 `mask: exclude` 跑马灯（`SessionPanelToggle`）**：只要有任务运行，顶部会话面板按钮在 1px 遮罩环内生成一串重叠径向渐变圆珠，通过 Web Animations 按显示器满帧率（120Hz）持续绕圈。
+4. **120Hz 三层旋转加载圈（`StateDot`）+ 整窗 `vibrancy` 毛玻璃 + 40px `backdrop-filter`**：每个 `ongoing` 加载圈包含 3 层 `will-change: transform` 120Hz 无限动画；而左侧栏位于透明 macOS `vibrancy: "sidebar"` 之上，浮层卡片又叠加了 `blur(40px) saturate(150%)`，导致 GPU 进程（25%–31% CPU）、Renderer `Compositor`（10%+ CPU）与 `WindowServer` 持续高频唤醒。
+
+### 方案对比
+
+| 评估维度 | 原生 DSH 前台跑任务 | 修改 macOS 全局「减弱动态效果」 | dsh-power-saver (本插件) |
+| :--- | :--- | :--- | :--- |
+| **前台跑任务 GPU / 合成开销** | 持续 25%–31% GPU CPU + 高频 IOSurface 校验 | 显著下降 | **显著下降，可按需选择平衡或极致档位** |
+| **对其他 App 的影响** | 无 | 全局关闭系统动画，影响所有桌面应用 | **仅作用于 DeepSeek Harness，零全局副作用** |
+| **视觉可定制性** | 无内置节能开关 | 一刀切全部静止 | **三档预设 + 7 项独立开关，支持 8fps 低帧加载圈** |
+| **切换与生效速度** | — | 需进入系统设置 | **设置页 & `/power` 指令毫秒级实时切换，无需重启** |
+| **插件自身开销** | — | 无 | **零 `setInterval`、零 `MutationObserver`、零 `rAF`** |
+
+---
+
+## 效果一览
+
+- 🔋 **精准止血**：一刀切掉 APNG mask 重光栅化与 120Hz 离屏遮罩合成，保留完整交互体验。
+- 🎚️ **分档可控**：`eco`（节能平衡，保留 8fps 加载圈与侧栏毛玻璃）、`ultra`（极致续航，全静态 + 压平毛玻璃）、`off`（一键恢复原生便于对比功耗）。
+- ⚡ **零重启热切换**：在 **设置 → 插件 → 前台节能降耗** 或任意对话框键入 `/power` 立即生效，通过被动 SSE 同步，无任何后台轮询。
+- 🛡️ **跨版本稳定兼容**：完全适配 DSH `0.1.x` / `0.2.x` / `0.3.x`（Cordis 4 根上下文 + owner-only 路由鉴权）；全部 CSS 选择器均绑定稳定语义 `data-*` 属性与主题 Token，不依赖构建哈希类名。
+
+### 7 项可控优化一览
+
+| 优化项 (`key`) | 原生行为 | 本插件可选模式 | 节能收益 |
+| :--- | :--- | :--- | :--- |
+| **鲸鱼尾图标 (`runningWhale`)** | 20fps APNG CSS `mask` | `static`（原生静态 SVG）/ `native` | 消除每 50ms 主线程失效、光栅化线程池唤醒与 IOSurface 重建 |
+| **扫光文字 (`textShimmer`)** | 32fps 双 DOM + `mask-image` | `off` / `low-fps`（5fps）/ `native` | 消除每秒 32 次 GPU 离屏遮罩合成 |
+| **会话面板边框 (`sessionGlow`)** | 120Hz 多圆珠 `mask: exclude` | `off` / `native` | 停止 120Hz 离屏遮罩环 Web Animations 合成 |
+| **运行加载圈 (`stateDot`)** | 3 层 120Hz `will-change: transform` | `off` / `low-fps`（8fps）/ `native` | 帧率直降 15×（120Hz → 8fps）或完全静止 |
+| **浮层高斯模糊 (`backdropBlur`)** | `blur(40px) saturate(150%)` | `true`（关闭）/ `false` | 避免 `TodoPanel` / `GoalBar` / `QueueDock` 叠在流式内容上重算 40px 模糊 |
+| **侧栏毛玻璃 (`sidebarVibrancy`)** | 透明窗口透出 `vibrancy: sidebar` | `true`（纯色压平）/ `false` | 降低 `WindowServer` 与原生 `NSVisualEffectView` 联带合成开销 |
+| **次要脉冲 (`extraAnimations`)** | 时间线进度流 / 第三方 `box-shadow` 脉冲 | `true`（关闭）/ `false` | 同步抑制次要及第三方插件触发主线程重绘的无限动画 |
+
+---
+
+## 架构与技术原理
+
+```mermaid
+flowchart LR
+    User["用户操作<br/>Settings UI / /power 命令"] --> Host["Host 服务<br/>lib/store.js (~/.dsh/power-saver.json)"]
+    Host -- "被动 SSE 推送<br/>(零轮询)" --> Client["Browser Client<br/>lib/client.js"]
+    Cache["localStorage 缓存<br/>首帧零闪烁注入"] -. 启动即生效 .-> Client
+    Client --> Style["单张动态 style 标签<br/>稳定 data-* / CSS Token 规则"]
+    Style --> GPU["释放光栅化线程 / IOSurface<br/>GPU 与 WindowServer 回归静默"]
+```
+
+### 核心实现机制
+
+1. **哈希无关的语义选择器**：
+   - `RunningWhaleTail`：`[data-chat-running] span[aria-hidden="true"]:has(> svg)` — 隐藏 APNG `mask` 层并展示内置静态 `<svg>` 回退。
+   - `TextShimmer`：`[data-shimmer] > span[aria-hidden="true"][inert]` — 隐藏或降频双份扫光装饰层。
+   - `SessionPanelToggle`：`[data-session-panel-toggle] span[aria-hidden="true"] > span[data-active]` — 隐藏遮罩环使内部 Web Animations 脱离合成器调度。
+   - `StateDot`：`[data-state="ongoing"][aria-hidden="true"]` 与 `[data-side="left"|"right"]` — 使用 `steps(12, end)` 保持 1.5s 周期不变（与 `OngoingLoaderClock` 零冲突）同时将帧率从 120Hz 压到 8fps，或在 `off` 模式下彻底释放 `will-change: transform`。
+   - `Backdrop Blur` & `Vibrancy`：覆写 `--dsw-menu-backdrop-filter`、`--dsw-mask-blur` 与 `--dsh-sidebar-fullscreen-fill` 官方主题变量。
+2. **零后台开销的实时同步**：
+   - 宿主侧仅在配置变更时原子写入 `~/.dsh/power-saver.json` 并通过 `GET /power-saver/events`（SSE）推送；无定时任务、无文件轮询。
+   - 前端首次加载先同步读取 `localStorage` 缓存立刻注入 `<style id="dsh-power-saver-style">`，再做一次初始拉取并保持被动 SSE 监听；卸载插件时通过 `ctx.effect` 自动清理样式标签与连接。
+3. **DSH 0.3 / Cordis 4 原生安全规范**：
+   - 根上下文通过 `ctx[Symbol.for('cordis.root')]` 解析（避免 Cordis 4 读取 `ctx.root` 报错）。
+   - 所有 HTTP 路由均实现 `ownerOnly` 鉴权（校验第 3 参数 `peer?.principal?.kind === 'owner'`）。
+
+---
+
+## 安装与使用
+
+### 方式一：从 npm 安装（推荐）
+
+```bash
+dsh plugin add dsh-power-saver
+# 或者通过 pnpm
+pnpm add dsh-power-saver
+```
+
+### 方式二：通过 Git URL 安装
+
+```bash
+dsh plugin --profile desktop add https://github.com/MDX-Tom/dsh-power-saver.git
+```
+
+### 方式三：从本地源码链接安装（开发调试）
+
+在 DeepSeek Harness 所在配置 Profile 目录（例如 `~/.dsh/profiles/desktop`）中链接本插件：
+
+```bash
+# 1. 链接到本地目录
+cd ~/.dsh/profiles/desktop
+pnpm add "link:/path/to/dsh-power-saver"
+
+# 2. 将 "dsh-power-saver" 加入 package.json 的 dsh.profile.bundles 数组
+
+# 3. 重启 DeepSeek Harness
+```
+
+---
+
+## 控制方式
+
+1. **图形设置页（推荐）**：
+   打开 DeepSeek Harness **设置 → 插件 → 前台节能降耗**，可一键切换 `节能平衡 (Eco)` / `极致续航 (Ultra)` / `原生默认 (Off)`，或逐项微调 7 个开关，点击即生效。
+2. **对话内 Slash 命令**：
+   在任意聊天输入框输入 `/power`（或别名 `/eco`）：
+   - `/power status`：查看当前档位、7 项优化状态与配置文件路径
+   - `/power eco`：切换至节能平衡模式（默认）
+   - `/power ultra`：切换至极致续航模式（全静态 + 压平侧栏毛玻璃）
+   - `/power off`：恢复原生渲染（方便打开活动监视器对比前后的 GPU / 能耗差异）
+   - `/power toggle <whale|shimmer|glow|dot|blur|vibrancy|extra>`：切换单项优化
+
+---
+
+## 运行自动化测试
+
+本插件使用 Node.js 原生 `node:test`，零第三方依赖：
+
+```bash
+cd dsh-power-saver
+node --test "tests/*.test.js"
+```
+
+---
+
+## License
+
+[MIT](LICENSE)

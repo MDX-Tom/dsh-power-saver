@@ -1,0 +1,97 @@
+<h1 align="center">🔋 dsh-power-saver</h1>
+
+<p align="center">
+  Foreground GPU & Battery Power Saver for DeepSeek Harness (DSH)
+</p>
+
+<p align="center">
+  <img alt="DSH Plugin" src="https://img.shields.io/badge/DSH-Plugin-4c6ef5?style=flat-square" />
+  <img alt="Node.js 22+" src="https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=node.js&logoColor=white" />
+  <img alt="Cordis" src="https://img.shields.io/badge/Cordis-Ready-blueviolet?style=flat-square" />
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" /></a>
+</p>
+
+<p align="center">
+  <a href="README.md">简体中文</a> · <strong>English</strong>
+</p>
+
+> [!IMPORTANT]
+> **Eliminates high foreground GPU, Raster-Worker, and `WindowServer` power drain while DeepSeek Harness runs tasks — without touching system-wide macOS Accessibility settings or patching the app bundle.**
+>
+> Built with zero background polling, zero `MutationObserver`s, and hash-independent semantic CSS selectors.
+
+---
+
+## Why This Plugin Exists
+
+On macOS (especially 120Hz ProMotion Liquid Retina XDR displays), DeepSeek Harness Desktop exhibits severe battery drain when kept in the foreground during an active task, while dropping to near-zero power as soon as it is backgrounded or the task completes.
+
+Live process profiling (`ps -M` / `sample`) shows the task host (`dsh-desktop-host`) uses under **0.5% CPU**, while the Electron GPU process (**25%–31% CPU**), Renderer `Compositor` (**10%+ CPU**), 8 Raster Worker threads, and `WindowServer` stay continuously hot due to **four running-state UI effects combined with full-window macOS vibrancy**:
+
+1. **20 FPS APNG CSS `mask` (`RunningWhaleTail`)**: a 60-frame, 50ms/frame APNG (`running-whale@2x.png`) used as an alpha mask triggers main-thread invalidation every 50ms → raster-worker repaints into zero-copy `IOSurface` buffers → continuous `CA::Transaction::commit()` and Display P3 ColorSync profile validation.
+2. **32 FPS dual-DOM `mask-image` sweep (`TextShimmer`)**: forces 32 GPU masked render passes per second across the running status row and active tool/reasoning rows.
+3. **120Hz multi-bead `mask: exclude` border glow (`SessionPanelToggle`)**: animates overlapping radial-gradient beads via Web Animations at full display refresh rate inside a composite ring mask.
+4. **120Hz 3-layer `StateDot` spinners + macOS `vibrancy: "sidebar"` + `blur(40px)` floating docks**: continuous 120Hz commits over translucent window surfaces keep both the GPU and `WindowServer` awake.
+
+---
+
+## Presets & Granular Controls
+
+| Preset | Behavior |
+| :--- | :--- |
+| **`eco` (Default)** | Replaces APNG whale mask with built-in static SVG, disables `TextShimmer`, `SessionPanelToggle` border glow, and 40px `backdrop-filter` blur; throttles `StateDot` spinners from 120Hz down to 8fps (`steps(12, end)`); keeps macOS sidebar vibrancy intact. |
+| **`ultra`** | Freezes all running-state animations, flattens macOS sidebar vibrancy to opaque theme fills, and disables secondary/third-party paint-heavy pulses for maximum battery life. |
+| **`off`** | Removes all style overrides immediately so you can A/B compare power consumption in Activity Monitor. |
+
+---
+
+## Installation
+
+### From npm
+
+```bash
+dsh plugin add dsh-power-saver
+# or
+pnpm add dsh-power-saver
+```
+
+### From Git URL
+
+```bash
+dsh plugin --profile desktop add https://github.com/MDX-Tom/dsh-power-saver.git
+```
+
+### Local Development Link
+
+```bash
+cd ~/.dsh/profiles/desktop
+pnpm add "link:/path/to/dsh-power-saver"
+# Add "dsh-power-saver" to dsh.profile.bundles in package.json, then restart DSH.
+```
+
+---
+
+## Usage
+
+- **Settings UI**: Open **Settings → Plugins → 前台节能降耗 (Power Saver)** to switch presets or toggle each of the 7 optimizations live with zero restart.
+- **Slash Commands**: Type `/power` (or `/eco`) in any chat composer:
+  - `/power status`
+  - `/power eco`
+  - `/power ultra`
+  - `/power off`
+  - `/power toggle <whale|shimmer|glow|dot|blur|vibrancy|extra>`
+
+---
+
+## Testing
+
+```bash
+cd dsh-power-saver
+node --test "tests/*.test.js"
+```
+
+---
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,4 @@
+# dsh-power-saver bundle patch
+- insert:
+    - id: power-saver
+      name: dsh-power-saver

@@ -26,7 +26,7 @@
 
 在 macOS（尤其是配备 120Hz ProMotion Liquid Retina XDR 显示屏的 MacBook Pro）上使用 DeepSeek Harness 桌面端时，用户普遍会遇到一个典型现象：**窗口放在前台且正在跑任务时耗电飙升，一旦切到后台或任务结束立刻恢复正常**。
 
-通过 `ps -M` / `sample` 实时采样与对 Electron 渲染管线的剖析发现，任务后端（`dsh-desktop-host`）CPU 占用不足 **0.5%**，真正吃电的是**仅在任务运行期挂载的 4 组前端渲染特效与全窗透明毛玻璃的叠加**：
+通过 `ps -M` / `sample` 实时采样与对 Electron 渲染管线的剖析发现（以下数字为作者本机 Apple Silicon + 120Hz ProMotion 环境下的单机观测值，不同机型、DSH 版本与负载会有差异，仅供参考），任务后端（`dsh-desktop-host`）CPU 占用不足 **0.5%**，真正吃电的是**仅在任务运行期挂载的 4 组前端渲染特效与全窗透明毛玻璃的叠加**：
 
 1. **20 FPS APNG 作为 CSS `mask`（`RunningWhaleTail`）**：60 帧、50ms/帧的 `running-whale@2x.png` 作为 alpha mask，Chromium 无法将其完全下沉到合成线程，每 50ms 触发一次主线程失效 → 唤醒 8 个光栅化工作线程重建零拷贝 `IOSurface` → `CrGpuMain` 持续执行 `CA::Transaction::commit()` 与 Display P3 ColorSync ICC 校验。
 2. **32 FPS 双 DOM + `mask-image` 扫光（`TextShimmer`）**：运行状态栏与每个运行中的工具行/思考行复制整段文本并叠加移动的渐变 mask，迫使 GPU 每秒执行 32 次离屏遮罩合成。
@@ -50,7 +50,7 @@
 - 🔋 **精准止血**：一刀切掉 APNG mask 重光栅化与 120Hz 离屏遮罩合成，保留完整交互体验。
 - 🎚️ **分档可控**：`eco`（节能平衡，保留 8fps 加载圈与侧栏毛玻璃）、`ultra`（极致续航，全静态 + 压平毛玻璃）、`off`（一键恢复原生便于对比功耗）。
 - ⚡ **零重启热切换**：在 **设置 → 插件 → 前台节能降耗** 或任意对话框键入 `/power` 立即生效，通过被动 SSE 同步，无任何后台轮询。
-- 🛡️ **跨版本稳定兼容**：完全适配 DSH `0.1.x` / `0.2.x` / `0.3.x`（Cordis 4 根上下文 + owner-only 路由鉴权）；全部 CSS 选择器均绑定稳定语义 `data-*` 属性与主题 Token，不依赖构建哈希类名。
+- 🛡️ **兼容性**：开发与日常使用环境为 DSH desktop `0.3.0-rc.1`；宿主兼容层（Cordis 4 根上下文、owner-only 路由鉴权）同时保留了对 `0.1.x` / `0.2.x` 接口的适配，但未在旧版本上回归验证。CSS 选择器绑定语义 `data-*` 属性与主题 Token，不依赖构建哈希类名，但仍依赖少量 DOM 结构（如 `:has()`、`span:first-child`），DSH 界面大改版后可能需要更新。
 
 <table>
   <thead>
@@ -87,7 +87,7 @@
 | **扫光文字 (`textShimmer`)** | 32fps 双 DOM + `mask-image` | `off` / `low-fps`（5fps）/ `native` | 消除每秒 32 次 GPU 离屏遮罩合成 |
 | **会话面板边框 (`sessionGlow`)** | 120Hz 多圆珠 `mask: exclude` | `off` / `native` | 停止 120Hz 离屏遮罩环 Web Animations 合成 |
 | **运行加载圈 (`stateDot`)** | 3 层 120Hz `will-change: transform` | `off` / `low-fps`（8fps）/ `native` | 帧率直降 15×（120Hz → 8fps）或完全静止 |
-| **浮层高斯模糊 (`backdropBlur`)** | `blur(40px) saturate(150%)` | `true`（关闭）/ `false` | 避免 `TodoPanel` / `GoalBar` / `QueueDock` 叠在流式内容上重算 40px 模糊 |
+| **浮层高斯模糊 (`backdropBlur`)** | `blur(40px) saturate(150%)` | `true`（**关闭**模糊）/ `false`（保留原生） | 避免 `TodoPanel` / `GoalBar` / `QueueDock` 叠在流式内容上重算 40px 模糊 |
 | **侧栏毛玻璃 (`sidebarVibrancy`)** | 透明窗口透出 `vibrancy: sidebar` | `true`（纯色压平）/ `false` | 降低 `WindowServer` 与原生 `NSVisualEffectView` 联带合成开销 |
 | **次要脉冲 (`extraAnimations`)** | 时间线进度流 / 第三方 `box-shadow` 脉冲 | `true`（关闭）/ `false` | 同步抑制次要及第三方插件触发主线程重绘的无限动画 |
 
@@ -117,7 +117,13 @@ flowchart LR
    - 前端首次加载先同步读取 `localStorage` 缓存立刻注入 `<style id="dsh-power-saver-style">`，再做一次初始拉取并保持被动 SSE 监听；卸载插件时通过 `ctx.effect` 自动清理样式标签与连接。
 3. **DSH 0.3 / Cordis 4 原生安全规范**：
    - 根上下文通过 `ctx[Symbol.for('cordis.root')]` 解析（避免 Cordis 4 读取 `ctx.root` 报错）。
-   - 所有 HTTP 路由均实现 `ownerOnly` 鉴权（校验第 3 参数 `peer?.principal?.kind === 'owner'`）。
+   - 所有 HTTP 路由均实现 owner 鉴权（校验第 3 参数 `peer?.principal?.kind === 'owner'`；旧宿主不传 peer 时只接受本机回环地址请求），写操作要求 `content-type: application/json` 以阻断跨站表单提交。
+4. **单一事实来源与一致性**：
+   - `lib/config.js` + `lib/css.js` 是唯一实现，`lib/client.js` 内嵌的是由 `npm run sync:client` 生成的副本，测试与 CI 会校验二者一致。
+   - 配置写入串行化，先落盘再生效；写入失败时内存、磁盘与前端保持原状态，前端的乐观更新会自动回滚。配置文件损坏时会被改名为 `power-saver.json.corrupt-<时间戳>` 并记录日志，而不是被静默覆盖。
+
+> [!NOTE]
+> 布尔选项表示「这项优化是否开启」：`backdropBlur: true` = 关闭 40px 模糊，`sidebarVibrancy: true` = 压平侧栏毛玻璃，`extraAnimations: true` = 停止次要动画。为兼容已有的 `power-saver.json`，字段名保持不变。
 
 ---
 
@@ -158,7 +164,7 @@ pnpm add "link:/path/to/dsh-power-saver"
 1. **图形设置页（推荐）**：
    打开 DeepSeek Harness **设置 → 插件 → 前台节能降耗**，可一键切换 `节能平衡 (Eco)` / `极致续航 (Ultra)` / `原生默认 (Off)`，或逐项微调 7 个开关，点击即生效。
 2. **对话内 Slash 命令（新对话与已有对话均可用）**：
-   在任意聊天输入框（含空白新对话 Hero 页）输入 `/power`（或别名 `/eco`）：
+   在任意聊天输入框（含空白新对话 Hero 页）输入 `/power`（`/eco` 是完全等价的别名，参数相同）：
    - 直接点选 `/power` 或敲 `/power` 回车：弹出 DSH 原生交互选择框，方向键即可一键切换档位或单项开关
    - `/power status`：查看当前档位、7 项优化状态与配置文件路径（新对话页自动在输入框上方弹出回显卡片）
    - `/power eco`：切换至节能平衡模式（默认）
@@ -174,8 +180,12 @@ pnpm add "link:/path/to/dsh-power-saver"
 
 ```bash
 cd dsh-power-saver
-node --test "tests/*.test.js"
+npm test
+# 修改 lib/config.js 或 lib/css.js 后，同步前端内嵌副本：
+npm run sync:client
 ```
+
+版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 

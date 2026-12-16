@@ -4,6 +4,6 @@
   "meta": {
     "title": "Foreground Power Saver (dsh-power-saver)",
     "description": "Tames foreground GPU, raster-worker, and WindowServer battery drain during active DeepSeek Harness tasks by neutralizing APNG masks, 32fps shimmers, 120Hz glow/spinners, and 40px backdrop blurs.",
-    "detail": "docs/DETAIL.zh.md"
+    "detail": "docs/DETAIL.en.md"
   }
 }

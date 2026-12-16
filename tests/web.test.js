@@ -31,9 +31,10 @@ function mockRes() {
   return res
 }
 
-function mockReq(method, body) {
+function mockReq(method, body, headers = { 'content-type': 'application/json' }) {
   const stream = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body), 'utf8')])
   stream.method = method
+  stream.headers = headers
   return stream
 }
 
@@ -87,6 +88,22 @@ test('web routes serve config, enforce DSH 0.3 ownerOnly auth, and broadcast SSE
     const badRes = mockRes()
     await routes.get(PRESET_ROUTE)(mockReq('POST', { preset: 'invalid' }), badRes, ownerPeer)
     assert.equal(badRes.status, 400)
+
+    // A non-JSON post (form CSRF shape) is refused before the body is read
+    const formRes = mockRes()
+    await routes.get(PRESET_ROUTE)(mockReq('POST', { preset: 'off' }, { 'content-type': 'text/plain' }), formRes, ownerPeer)
+    assert.equal(formRes.status, 415)
+    assert.equal(store.get().preset, 'ultra')
+
+    // Without a peer (pre-0.3 host) only loopback callers are accepted
+    const remoteReq = Object.assign(mockReq('GET'), { socket: { remoteAddress: '192.168.1.20' } })
+    const remoteRes = mockRes()
+    await routes.get(CONFIG_ROUTE)(remoteReq, remoteRes, undefined)
+    assert.equal(remoteRes.status, 403)
+    const localReq = Object.assign(mockReq('GET'), { socket: { remoteAddress: '127.0.0.1' } })
+    const localRes = mockRes()
+    await routes.get(CONFIG_ROUTE)(localReq, localRes, undefined)
+    assert.equal(localRes.status, 200)
 
     // Cleanup closes SSE streams and removes routes
     dispose()

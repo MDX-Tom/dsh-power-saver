@@ -20,8 +20,29 @@ import { registerCommands } from './lib/command.js'
 export const name = 'dsh-power-saver'
 export const inject = []
 
+/**
+ * Attach a registration to an optional service for exactly as long as that
+ * service lives. When the service is available now, the registration is tied
+ * to the plugin's own lifetime; otherwise it is made inside `ctx.inject`, whose
+ * fork is disposed (and re-run) whenever the service goes away (or comes back).
+ * @returns disposer for the immediate registration (or a no-op).
+ */
+function withService(ctx, serviceName, register) {
+  const service = serviceOf(ctx, serviceName)
+  if (service) return register(ctx, service)
+  if (typeof ctx.inject === 'function') {
+    ctx.inject([serviceName], (innerCtx) => {
+      const inner = serviceOf(innerCtx, serviceName)
+      if (!inner) return
+      const off = register(innerCtx, inner)
+      if (typeof innerCtx.effect === 'function' && typeof off === 'function') innerCtx.effect(() => off)
+    })
+  }
+  return () => {}
+}
+
 async function apply(ctx) {
-  const store = createPowerSaverStore()
+  const store = createPowerSaverStore({ logger: ctx.logger })
   const initial = await store.load()
 
   const api = {
@@ -37,29 +58,8 @@ async function apply(ctx) {
     ? ctx.provide('powerSaver', api)
     : undefined
 
-  let offCommands = registerCommands(ctx, store)
-  if (!serviceOf(ctx, 'commands') && typeof ctx.inject === 'function') {
-    ctx.inject(['commands'], (innerCtx) => {
-      offCommands?.()
-      offCommands = registerCommands(innerCtx, store)
-    })
-  }
-
-  let offRoutes = undefined
-  const setupWeb = (ws) => {
-    if (ws && !offRoutes) {
-      offRoutes = registerWebRoutes(ws, store)
-    }
-  }
-
-  const initialWs = serviceOf(ctx, 'webServer')
-  if (initialWs) {
-    setupWeb(initialWs)
-  } else if (typeof ctx.inject === 'function') {
-    ctx.inject(['webServer'], (innerCtx) => {
-      setupWeb(serviceOf(innerCtx, 'webServer'))
-    })
-  }
+  const offCommands = withService(ctx, 'commands', innerCtx => registerCommands(innerCtx, store))
+  const offRoutes = withService(ctx, 'webServer', (_innerCtx, ws) => registerWebRoutes(ws, store))
 
   ctx.logger?.info?.(
     `dsh-power-saver ready: preset=${initial.preset} (${countActiveOptimizations(initial)} optimizations active)`,

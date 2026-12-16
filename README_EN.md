@@ -26,7 +26,7 @@
 
 On macOS (especially 120Hz ProMotion Liquid Retina XDR displays), DeepSeek Harness Desktop exhibits severe battery drain when kept in the foreground during an active task, while dropping to near-zero power as soon as it is backgrounded or the task completes.
 
-Live process profiling (`ps -M` / `sample`) shows the task host (`dsh-desktop-host`) uses under **0.5% CPU**, while the Electron GPU process (**25%–31% CPU**), Renderer `Compositor` (**10%+ CPU**), 8 Raster Worker threads, and `WindowServer` stay continuously hot due to **four running-state UI effects combined with full-window macOS vibrancy**:
+Live process profiling (`ps -M` / `sample`) on the author's Apple Silicon machine with a 120Hz ProMotion display shows (single-machine observations; numbers vary with hardware, DSH version and workload) the task host (`dsh-desktop-host`) uses under **0.5% CPU**, while the Electron GPU process (**25%–31% CPU**), Renderer `Compositor` (**10%+ CPU**), 8 Raster Worker threads, and `WindowServer` stay continuously hot due to **four running-state UI effects combined with full-window macOS vibrancy**:
 
 1. **20 FPS APNG CSS `mask` (`RunningWhaleTail`)**: a 60-frame, 50ms/frame APNG (`running-whale@2x.png`) used as an alpha mask triggers main-thread invalidation every 50ms → raster-worker repaints into zero-copy `IOSurface` buffers → continuous `CA::Transaction::commit()` and Display P3 ColorSync profile validation.
 2. **32 FPS dual-DOM `mask-image` sweep (`TextShimmer`)**: forces 32 GPU masked render passes per second across the running status row and active tool/reasoning rows.
@@ -74,6 +74,20 @@ Live process profiling (`ps -M` / `sample`) shows the task host (`dsh-desktop-ho
 | **`ultra`** | Freezes all running-state animations, flattens macOS sidebar vibrancy to opaque theme fills, and disables secondary/third-party paint-heavy pulses for maximum battery life. |
 | **`off`** | Removes all style overrides immediately so you can A/B compare power consumption in Activity Monitor. |
 
+| Option | Values | Notes |
+| :--- | :--- | :--- |
+| `runningWhale` | `static` / `native` | static SVG instead of the 20fps APNG mask |
+| `textShimmer` | `off` / `low-fps` (5fps) / `native` | |
+| `sessionGlow` | `off` / `native` | |
+| `stateDot` | `off` / `low-fps` (8fps) / `native` | |
+| `backdropBlur` | `true` = blur **disabled** / `false` | boolean options mean "optimization on"; key names kept for config compatibility |
+| `sidebarVibrancy` | `true` = sidebar **flattened** / `false` | |
+| `extraAnimations` | `true` = secondary animations **stopped** / `false` | |
+
+**Compatibility**: developed and used on DSH desktop `0.3.0-rc.1`. The host compatibility layer also keeps the `0.1.x` / `0.2.x` code paths, but those versions are not regression-tested. Selectors use semantic `data-*` attributes and theme tokens, yet still depend on a little DOM structure (`:has()`, `span:first-child`), so a major UI redesign may require an update.
+
+**Consistency**: `lib/config.js` + `lib/css.js` are the single implementation; `lib/client.js` embeds a generated copy (`npm run sync:client`) that tests and CI verify. Config writes are serialized and committed only after they reach disk; a failed save rolls the UI back. A corrupt config file is moved to `power-saver.json.corrupt-<timestamp>` and logged. Routes require the owner peer (loopback only on hosts that pass none) and JSON content type for writes.
+
 ---
 
 ## Installation
@@ -105,7 +119,7 @@ pnpm add "link:/path/to/dsh-power-saver"
 ## Usage
 
 - **Settings UI**: Open **Settings → Plugins → 前台节能降耗 (Power Saver)** to switch presets or toggle each of the 7 optimizations live with zero restart.
-- **Slash Commands (works in both blank new conversations and active chats)**: Type `/power` (or `/eco`) in any chat composer:
+- **Slash Commands (works in both blank new conversations and active chats)**: Type `/power` (or its exact alias `/eco`, same arguments) in any chat composer:
   - Bare `/power` (or picking `/power` from the `/` menu): opens DSH's native `popupSelect` picker right above the composer
   - `/power status` (automatically shows a dismissible overlay card above the Hero composer in blank new conversations)
   - `/power eco`
@@ -119,8 +133,12 @@ pnpm add "link:/path/to/dsh-power-saver"
 
 ```bash
 cd dsh-power-saver
-node --test "tests/*.test.js"
+npm test
+# after editing lib/config.js or lib/css.js:
+npm run sync:client
 ```
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ---
 

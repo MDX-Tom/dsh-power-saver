@@ -36,6 +36,7 @@ test('/power slash command inspects status, switches presets, and toggles option
     const statusRes = await handler({ rawInput: '' })
     assert.equal(statusRes.kind, 'success')
     assert.match(statusRes.text, /节能平衡 \(eco\)/)
+    assert.doesNotMatch(statusRes.text, /\*\*/, 'command output should be plain text without raw Markdown **')
 
     const ultraRes = await handler({ rawInput: 'ultra' })
     assert.equal(ultraRes.kind, 'success')

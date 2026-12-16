@@ -1,6 +1,6 @@
 {
   "name": "dsh-power-saver",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DeepSeek Harness 前台节能降耗插件 — 精准抑制任务运行期 APNG mask、32fps 扫光、120Hz 跑马灯/加载圈与高半径毛玻璃导致的 GPU/WindowServer 高功耗",
   "author": "Mi Tom <6468993+MDX-Tom@users.noreply.github.com>",
   "license": "MIT",

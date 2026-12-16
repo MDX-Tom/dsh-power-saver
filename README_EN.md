@@ -83,8 +83,9 @@ pnpm add "link:/path/to/dsh-power-saver"
 ## Usage
 
 - **Settings UI**: Open **Settings → Plugins → 前台节能降耗 (Power Saver)** to switch presets or toggle each of the 7 optimizations live with zero restart.
-- **Slash Commands**: Type `/power` (or `/eco`) in any chat composer:
-  - `/power status`
+- **Slash Commands (works in both blank new conversations and active chats)**: Type `/power` (or `/eco`) in any chat composer:
+  - Bare `/power` (or picking `/power` from the `/` menu): opens DSH's native `popupSelect` picker right above the composer
+  - `/power status` (automatically shows a dismissible overlay card above the Hero composer in blank new conversations)
   - `/power eco`
   - `/power ultra`
   - `/power off`

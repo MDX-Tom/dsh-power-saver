@@ -79,6 +79,8 @@ test('eco preset targets APNG mask, TextShimmer, SessionPanelToggle, low-fps Sta
   assert.match(css, /\[data-session-panel-toggle\].*\[data-active\]/)
   assert.match(css, /\[data-state="ongoing"\].*steps\(12, end\)/s)
   assert.match(css, /--dsw-menu-backdrop-filter:\s*none !important/)
+  assert.match(css, /--dsw-menu-surface-fill:\s*rgb\(250, 251, 252\) !important/)
+  assert.match(css, /--dsw-menu-surface-fill:\s*rgb\(42, 43, 48\) !important/)
   assert.doesNotMatch(css, /--dsh-sidebar-fullscreen-fill/)
   assert.doesNotMatch(css, /\.rt-live-dot/)
 })

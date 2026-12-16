@@ -37,10 +37,32 @@ Live process profiling (`ps -M` / `sample`) shows the task host (`dsh-desktop-ho
 
 ## Preview
 
-| In-Chat `/power` Slash Command & Live Status Output |
-| :---: |
-| <img src="https://raw.githubusercontent.com/MDX-Tom/dsh-power-saver/main/assets/power-command-demo.jpg" width="680" alt="/power slash command output in DeepSeek Harness" /> |
-| Switch between `eco`, `ultra`, `off`, or toggle any of the 7 optimizations live with zero restart |
+<table>
+  <thead>
+    <tr>
+      <th align="center">🎛️ Interactive Quick Picker (<code>/power</code>)</th>
+      <th align="center">📊 Live Switch &amp; 7-Item Status Readout</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" width="50%">
+        <img src="https://raw.githubusercontent.com/MDX-Tom/dsh-power-saver/main/assets/power-popup-demo.png" width="100%" alt="/power native popupSelect picker in DeepSeek Harness" />
+      </td>
+      <td align="center" width="50%">
+        <img src="https://raw.githubusercontent.com/MDX-Tom/dsh-power-saver/main/assets/power-command-demo.jpg" width="100%" alt="/power slash command output in DeepSeek Harness" />
+      </td>
+    </tr>
+    <tr>
+      <td align="center">
+        <sub><b>Works in both blank new chats and active chats</b>: Press Enter on <code>/power</code> to open DSH's native picker for presets and all 7 toggles, with solid opaque menu surfaces even when backdrop blur is off</sub>
+      </td>
+      <td align="center">
+        <sub><b>Instant live feedback with zero restart</b>: Run <code>/power status | eco | ultra | off | toggle &lt;option&gt;</code> to switch presets or inspect all 7 active optimizations</sub>
+      </td>
+    </tr>
+  </tbody>
+</table>
 
 ---
 

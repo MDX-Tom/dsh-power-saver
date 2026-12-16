@@ -52,10 +52,32 @@
 - ⚡ **零重启热切换**：在 **设置 → 插件 → 前台节能降耗** 或任意对话框键入 `/power` 立即生效，通过被动 SSE 同步，无任何后台轮询。
 - 🛡️ **跨版本稳定兼容**：完全适配 DSH `0.1.x` / `0.2.x` / `0.3.x`（Cordis 4 根上下文 + owner-only 路由鉴权）；全部 CSS 选择器均绑定稳定语义 `data-*` 属性与主题 Token，不依赖构建哈希类名。
 
-| 对话内 `/power` 斜杠指令实时切换与状态回显 |
-| :---: |
-| <img src="https://raw.githubusercontent.com/MDX-Tom/dsh-power-saver/main/assets/power-command-demo.jpg" width="680" alt="/power 斜杠指令与极致续航状态回显" /> |
-| **开箱即用的 `/power` 指令**：输入 `/power status \| eco \| ultra \| off \| toggle <option>` 即可实时切换节能档位并查看 7 项优化状态，无需重启 |
+<table>
+  <thead>
+    <tr>
+      <th align="center">🎛️ 交互式快捷面板（<code>/power</code>）</th>
+      <th align="center">📊 实时切换与 7 项状态回显</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" width="50%">
+        <img src="https://raw.githubusercontent.com/MDX-Tom/dsh-power-saver/main/assets/power-popup-demo.png" width="100%" alt="/power 原生交互选择面板" />
+      </td>
+      <td align="center" width="50%">
+        <img src="https://raw.githubusercontent.com/MDX-Tom/dsh-power-saver/main/assets/power-command-demo.jpg" width="100%" alt="/power 斜杠指令与极致续航状态回显" />
+      </td>
+    </tr>
+    <tr>
+      <td align="center">
+        <sub><b>空白新会话与已有对话均可用</b>：输入 <code>/power</code> 回车呼出原生选择面板，支持键盘筛选、一键切换三档预设与 7 项开关（关闭毛玻璃时自动保持纯色不透明，绝不透字）</sub>
+      </td>
+      <td align="center">
+        <sub><b>零重启即时生效</b>：支持 <code>/power status | eco | ultra | off | toggle &lt;option&gt;</code>，实时回显当前档位与全部 7 项节能优化状态</sub>
+      </td>
+    </tr>
+  </tbody>
+</table>
 
 ### 7 项可控优化一览
 

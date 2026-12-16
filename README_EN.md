@@ -35,6 +35,15 @@ Live process profiling (`ps -M` / `sample`) shows the task host (`dsh-desktop-ho
 
 ---
 
+## Preview
+
+| In-Chat `/power` Slash Command & Live Status Output |
+| :---: |
+| <img src="https://raw.githubusercontent.com/MDX-Tom/dsh-power-saver/main/assets/power-command-demo.jpg" width="680" alt="/power slash command output in DeepSeek Harness" /> |
+| Switch between `eco`, `ultra`, `off`, or toggle any of the 7 optimizations live with zero restart |
+
+---
+
 ## Presets & Granular Controls
 
 | Preset | Behavior |

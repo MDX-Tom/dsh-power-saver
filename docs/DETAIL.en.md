@@ -8,7 +8,7 @@
   3. **120 Hz multi-bead `mask: exclude` border glow (`SessionPanelToggle`)**: disabled.
   4. **120 Hz three-layer spinner (`StateDot`) + 40px backdrop blur + macOS vibrancy**: spinner throttled to 8 fps or frozen, `--dsw-menu-backdrop-filter` set to `none` with opaque menu surfaces, sidebar vibrancy optionally flattened.
 - **No overhead of its own**: no `setInterval`, no `MutationObserver`, no `requestAnimationFrame`; one `<style>` tag plus a passive SSE channel.
-- **Hash-independent selectors**: semantic `data-*` attributes and theme tokens; a little DOM structure is still relied on, so a major UI redesign may need an update (developed on DSH desktop 0.3.0-rc.1).
+- **Hash-independent selectors**: semantic `data-*` attributes and theme tokens; re-checked against DSH desktop 0.4.0-rc.1, with a little DOM structure still relied on, so a major UI redesign may need an update.
 - **Reliable saving**: writes are serialized and committed only after reaching disk; a failed save rolls the UI back, and a corrupt config file is backed up as `.corrupt-<timestamp>` and logged.
 
 ---
@@ -27,7 +27,7 @@ Boolean options mean "optimization on": `backdropBlur: true` disables the blur, 
 
 ### Commands and settings
 
-- **Settings → Plugins → 前台节能降耗 (Power Saver)**: switch presets or individual options live.
+- **Settings → Plugins → 前台节能降耗 (Power Saver)** row configuration: switch presets or individual options; saving updates the style layer without restart. Use **Verify current page** to count only optimizations whose computed style currently matches (rules without a mounted target show as pending, not verified).
 - **Slash commands** (`/eco` is an exact alias of `/power`):
   - `/power status` · `/power eco` · `/power ultra` · `/power off`
   - `/power toggle <whale|shimmer|glow|dot|blur|vibrancy|extra>`

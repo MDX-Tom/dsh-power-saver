@@ -40,7 +40,7 @@
 | **前台跑任务 GPU / 合成开销** | 持续 25%–31% GPU CPU + 高频 IOSurface 校验 | 显著下降 | **显著下降，可按需选择平衡或极致档位** |
 | **对其他 App 的影响** | 无 | 全局关闭系统动画，影响所有桌面应用 | **仅作用于 DeepSeek Harness，零全局副作用** |
 | **视觉可定制性** | 无内置节能开关 | 一刀切全部静止 | **三档预设 + 7 项独立开关，支持 8fps 低帧加载圈** |
-| **切换与生效速度** | — | 需进入系统设置 | **设置页 & `/power` 指令毫秒级实时切换，无需重启** |
+| **切换速度** | — | 需进入系统设置 | **设置页 & `/power` 指令保存后立即更新样式层，无需重启（实际命中由当前页面元素决定）** |
 | **插件自身开销** | — | 无 | **零 `setInterval`、零 `MutationObserver`、零 `rAF`** |
 
 ---
@@ -49,8 +49,8 @@
 
 - 🔋 **精准止血**：一刀切掉 APNG mask 重光栅化与 120Hz 离屏遮罩合成，保留完整交互体验。
 - 🎚️ **分档可控**：`eco`（节能平衡，保留 8fps 加载圈与侧栏毛玻璃）、`ultra`（极致续航，全静态 + 压平毛玻璃）、`off`（一键恢复原生便于对比功耗）。
-- ⚡ **零重启热切换**：在 **设置 → 插件 → 前台节能降耗** 或任意对话框键入 `/power` 立即生效，通过被动 SSE 同步，无任何后台轮询。
-- 🛡️ **兼容性**：开发与日常使用环境为 DSH desktop `0.3.0-rc.1`；宿主兼容层（Cordis 4 根上下文、owner-only 路由鉴权）同时保留了对 `0.1.x` / `0.2.x` 接口的适配，但未在旧版本上回归验证。CSS 选择器绑定语义 `data-*` 属性与主题 Token，不依赖构建哈希类名，但仍依赖少量 DOM 结构（如 `:has()`、`span:first-child`），DSH 界面大改版后可能需要更新。
+- ⚡ **零重启热切换**：在 **设置 → 插件 → 前台节能降耗** 的配置页（DSH 0.4 的插件行配置入口）或任意对话框键入 `/power` 立即生效，通过被动 SSE 同步，无任何后台轮询。
+- 🛡️ **兼容性**：适配与验证目标为 DSH desktop `0.4.0-rc.1`（`engines.dsh: ^0.4.0-rc.1`）。宿主代码保留 Cordis 4 根上下文与 owner-only 路由鉴权的兼容处理；更早 DSH 版本不受 `engines.dsh` 支持且未回归验证。0.4 主要 DOM 锚点已完成静态源码核对，但运行时视觉/功耗尚未在 GUI 中回归验证；设置页提供“重新验证当前页面”按钮，只把实际命中 computed style 的项目计入“已验证”。
 
 <table>
   <thead>
@@ -73,7 +73,7 @@
         <sub><b>空白新会话与已有对话均可用</b>：输入 <code>/power</code> 回车呼出原生选择面板，支持键盘筛选、一键切换三档预设与 7 项开关（关闭毛玻璃时自动保持纯色不透明，绝不透字）</sub>
       </td>
       <td align="center">
-        <sub><b>零重启即时生效</b>：支持 <code>/power status | eco | ultra | off | toggle &lt;option&gt;</code>，实时回显当前档位与全部 7 项节能优化状态</sub>
+        <sub><b>零重启更新样式层</b>：支持 <code>/power status | eco | ultra | off | toggle &lt;option&gt;</code>，回显当前档位与 7 项配置状态，并在设置页验证当前页面实际命中的项目</sub>
       </td>
     </tr>
   </tbody>
@@ -111,7 +111,7 @@ flowchart LR
    - `TextShimmer`：`[data-shimmer] > span[aria-hidden="true"][inert]` — 隐藏或降频双份扫光装饰层。
    - `SessionPanelToggle`：`[data-session-panel-toggle] span[aria-hidden="true"] > span[data-active]` — 隐藏遮罩环使内部 Web Animations 脱离合成器调度。
    - `StateDot`：`[data-state="ongoing"][aria-hidden="true"]` 与 `[data-side="left"|"right"]` — 使用 `steps(12, end)` 保持 1.5s 周期不变（与 `OngoingLoaderClock` 零冲突）同时将帧率从 120Hz 压到 8fps，或在 `off` 模式下彻底释放 `will-change: transform`。
-   - `Backdrop Blur` & `Vibrancy`：覆写 `--dsw-menu-backdrop-filter`、`--dsw-mask-blur` 与 `--dsh-sidebar-fullscreen-fill` 官方主题变量。
+   - `Backdrop Blur` & `Vibrancy`：覆写 `--dsw-menu-backdrop-filter`、`--dsw-mask-blur` 与 `--dsh-sidebar-fullscreen-fill` 等 DSH 内部主题变量（不是 `Theme.listTokens` 的公开 token，后续版本可能变动）。
 2. **零后台开销的实时同步**：
    - 宿主侧仅在配置变更时原子写入 `~/.dsh/power-saver.json` 并通过 `GET /power-saver/events`（SSE）推送；无定时任务、无文件轮询。
    - 前端首次加载先同步读取 `localStorage` 缓存立刻注入 `<style id="dsh-power-saver-style">`，再做一次初始拉取并保持被动 SSE 监听；卸载插件时通过 `ctx.effect` 自动清理样式标签与连接。

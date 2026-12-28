@@ -58,7 +58,7 @@ Live process profiling (`ps -M` / `sample`) on the author's Apple Silicon machin
         <sub><b>Works in both blank new chats and active chats</b>: Press Enter on <code>/power</code> to open DSH's native picker for presets and all 7 toggles, with solid opaque menu surfaces even when backdrop blur is off</sub>
       </td>
       <td align="center">
-        <sub><b>Instant live feedback with zero restart</b>: Run <code>/power status | eco | ultra | off | toggle &lt;option&gt;</code> to switch presets or inspect all 7 active optimizations</sub>
+        <sub><b>Zero-restart style-layer updates</b>: Run <code>/power status | eco | ultra | off | toggle &lt;option&gt;</code> to switch presets or inspect the 7 configured optimizations; the settings page verifies which effects actually match the current page</sub>
       </td>
     </tr>
   </tbody>
@@ -84,7 +84,7 @@ Live process profiling (`ps -M` / `sample`) on the author's Apple Silicon machin
 | `sidebarVibrancy` | `true` = sidebar **flattened** / `false` | |
 | `extraAnimations` | `true` = secondary animations **stopped** / `false` | |
 
-**Compatibility**: developed and used on DSH desktop `0.3.0-rc.1`. The host compatibility layer also keeps the `0.1.x` / `0.2.x` code paths, but those versions are not regression-tested. Selectors use semantic `data-*` attributes and theme tokens, yet still depend on a little DOM structure (`:has()`, `span:first-child`), so a major UI redesign may require an update.
+**Compatibility**: adaptation and verification target is DSH desktop `0.4.0-rc.1` (`engines.dsh: ^0.4.0-rc.1`). The host layer keeps the Cordis 4 root and owner-only route compatibility handling; earlier DSH releases are excluded by `engines.dsh` and are not regression-tested. The main 0.4 DOM anchors were checked against the installed source, but runtime visual/power behavior has not been regression-tested in the GUI. The settings page includes a **Verify current page** action that counts only options whose computed style actually matches; runtime behavior still depends on a little DOM structure (`:has()`, `span:first-child`).
 
 **Consistency**: `lib/config.js` + `lib/css.js` are the single implementation; `lib/client.js` embeds a generated copy (`npm run sync:client`) that tests and CI verify. Config writes are serialized and committed only after they reach disk; a failed save rolls the UI back. A corrupt config file is moved to `power-saver.json.corrupt-<timestamp>` and logged. Routes require the owner peer (loopback only on hosts that pass none) and JSON content type for writes.
 
@@ -118,7 +118,7 @@ pnpm add "link:/path/to/dsh-power-saver"
 
 ## Usage
 
-- **Settings UI**: Open **Settings → Plugins → 前台节能降耗 (Power Saver)** to switch presets or toggle each of the 7 optimizations live with zero restart.
+- **Settings UI**: Open **Settings → Plugins → 前台节能降耗 (Power Saver)** and its configure entry (DSH 0.4 row configuration) to switch presets or toggle each of the 7 optimizations live with zero restart.
 - **Slash Commands (works in both blank new conversations and active chats)**: Type `/power` (or its exact alias `/eco`, same arguments) in any chat composer:
   - Bare `/power` (or picking `/power` from the `/` menu): opens DSH's native `popupSelect` picker right above the composer
   - `/power status` (automatically shows a dismissible overlay card above the Hero composer in blank new conversations)

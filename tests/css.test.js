@@ -31,6 +31,7 @@ function loadClientModule(options = {}) {
         getAttribute: name => (name === 'data-platform' ? (options.platform ?? null) : null),
       },
       querySelectorAll: selector => elements.get(selector) ?? [],
+      getAnimations: options.getAnimations === undefined ? undefined : () => options.getAnimations(),
       head: {
         appendChild(el) {
           styleTags.set(el.id, el)
@@ -61,6 +62,11 @@ function loadClientModule(options = {}) {
     Promise,
     Error,
   }
+  if (options.EventSource) sandbox.EventSource = options.EventSource
+  if (options.setTimeout) sandbox.setTimeout = options.setTimeout
+  if (options.clearTimeout) sandbox.clearTimeout = options.clearTimeout
+  if (options.Element) sandbox.Element = options.Element
+  if (options.Animation) sandbox.Animation = options.Animation
   vm.runInNewContext(code, sandbox)
   assert.ok(loaded, 'client.js must call window.__ModuleLoader__.load')
   assert.equal(loaded.id, 'dsh-power-saver')
@@ -91,7 +97,9 @@ test('eco preset targets APNG mask, TextShimmer, SessionPanelToggle, low-fps Sta
   assert.match(css, /--dsw-menu-surface-fill:\s*rgb\(250, 251, 252\) !important/)
   assert.match(css, /--dsw-menu-surface-fill:\s*rgb\(42, 43, 48\) !important/)
   assert.doesNotMatch(css, /--dsh-sidebar-fullscreen-fill/)
-  assert.doesNotMatch(css, /\.rt-live-dot/)
+  assert.match(css, /\.rt-live-dot/)
+  assert.match(css, /\[aria-busy="true"\]::before/)
+  assert.doesNotMatch(css, /\[8\] Freeze all/)
 })
 
 test('ultra preset freezes StateDot, flattens macOS vibrancy, and stops extra animations', () => {
@@ -101,8 +109,21 @@ test('ultra preset freezes StateDot, flattens macOS vibrancy, and stops extra an
   assert.match(css, /--dsh-sidebar-fullscreen-fill:\s*var\(--dsw-specific-sidebar-fill\) !important/)
   assert.match(css, /\.timeline-progress:not\(\[data-segmented\]\)\[data-status="active"\] > span::after/)
   assert.match(css, /\[data-flow="true"\]::after/)
+  assert.match(css, /\[aria-busy="true"\]::before/)
   assert.match(css, /\[data-sending\] svg/)
+  assert.match(css, /\[data-sending\] \*/)
   assert.match(css, /\.rt-live-dot/)
+  assert.match(css, /\[data-home-whale\]/)
+  assert.match(css, /:where\(html body \*, html body \*::before, html body \*::after\)/)
+  assert.match(css, /animation:\s*none !important/)
+  assert.match(css, /transition:\s*none !important/)
+  assert.match(css, /--dsw-specific-sidebar-tint:\s*var\(--dsw-specific-sidebar-fill\) !important/)
+  assert.match(css, /backdrop-filter:\s*none !important/)
+})
+
+test('backdropBlur override also strips hard-coded backdrop filters on all elements', () => {
+  const css = buildPowerSaverCss(configFromPreset('eco'))
+  assert.match(css, /html body \*::before,\s*html body \*::after \{\s*-webkit-backdrop-filter: none !important;\s*backdrop-filter: none !important;/s)
 })
 
 test('low-fps TextShimmer throttles to 5fps steps(12, end)', () => {
@@ -119,11 +140,13 @@ test('probePowerSaver verifies computed effects only when matching DOM elements 
   const decoration = { tagName: 'SPAN', _computed: { display: 'none' } }
   const glow = { tagName: 'SPAN', _computed: { display: 'none' } }
   const rotor = { tagName: 'SPAN', _computed: { animationTimingFunction: 'steps(12, end)' } }
+  const busy = { tagName: 'BUTTON', _computed: { animationName: 'none' } }
   const elements = new Map([
     ['[data-chat-running] span[aria-hidden="true"]:has(> svg)', [whale]],
     ['[data-shimmer] > span[aria-hidden="true"][inert]', [decoration]],
     ['[data-session-panel-toggle] span[aria-hidden="true"] > span[data-active]', [glow]],
     ['[data-state="ongoing"][aria-hidden="true"] > span:has(> [data-side="left"]), [data-state="ongoing"][aria-hidden="true"] [data-side="left"] > span, [data-state="ongoing"][aria-hidden="true"] [data-side="right"] > span', [rotor]],
+    ['[aria-busy="true"]', [busy]],
   ])
   const body = {
     tagName: 'BODY',
@@ -139,15 +162,15 @@ test('probePowerSaver verifies computed effects only when matching DOM elements 
     getComputedStyle: element => style(element._computed ?? {}),
   })
   const result = exports.probePowerSaver(configFromPreset('eco'))
-  assert.equal(result.configured, 5)
-  assert.equal(result.verified, 5)
+  assert.equal(result.configured, 6)
+  assert.equal(result.verified, 6)
   assert.equal(result.unverified, 0)
   assert.equal(result.pending, 0)
-  assert.match(exports.probeSummaryText(result), /已验证 5\/5/)
+  assert.match(exports.probeSummaryText(result), /已验证 6\/6/)
 
   decoration._computed.display = 'block'
   const broken = exports.probePowerSaver(configFromPreset('eco'))
-  assert.equal(broken.verified, 4)
+  assert.equal(broken.verified, 5)
   assert.equal(broken.unverified, 1)
   assert.equal(broken.details.textShimmer.status, 'unverified')
 })
@@ -171,18 +194,72 @@ test('probePowerSaver reports pending targets, platform non-applicability and mi
     },
   })
   const result = exports.probePowerSaver(configFromPreset('ultra'))
-  assert.equal(result.configured, 7)
+  assert.equal(result.configured, 8)
   assert.equal(result.verified, 0)
-  assert.equal(result.pending, 5)
+  assert.equal(result.pending, 6)
   assert.equal(result.notApplicable, 1)
   assert.equal(result.unverified, 1)
   assert.equal(result.details.runningWhale.status, 'pending-target')
   assert.equal(result.details.sidebarVibrancy.status, 'not-applicable')
   assert.equal(result.details.extraAnimations.status, 'unverified')
+  assert.equal(result.details.freezeAllAnimations.status, 'pending-target')
   const summary = exports.probeSummaryText(result)
   assert.match(summary, /等待对应元素出现/)
   assert.match(summary, /不适用于当前平台或视图/)
   assert.match(summary, /未命中/)
+})
+
+test('probePowerSaver freeze-all verifies no visible running animations or home canvas', () => {
+  const style = map => ({ ...map, getPropertyValue: property => map[property] ?? '' })
+  const hiddenTarget = { getClientRects: () => [] }
+  const visibleTarget = { getClientRects: () => [{}] }
+  const canvas = { tagName: 'CANVAS', _computed: { display: 'none' } }
+  const elements = new Map([
+    ['[data-home-whale]', [canvas]],
+  ])
+  let animations = [
+    { playState: 'paused', effect: { target: hiddenTarget } },
+    { playState: 'finished', effect: { target: visibleTarget } },
+  ]
+  const { exports } = loadClientModule({
+    elements,
+    getAnimations: () => animations,
+    getComputedStyle: element => style(element?._computed ?? {}),
+  })
+  const frozen = exports.probePowerSaver(configFromPreset('ultra'))
+  assert.equal(frozen.details.freezeAllAnimations.status, 'verified')
+  assert.equal(frozen.details.freezeAllAnimations.passed, 1)
+
+  animations = [
+    { playState: 'running', effect: { target: hiddenTarget } },
+    { playState: 'running', effect: { target: visibleTarget } },
+  ]
+  const leaked = exports.probePowerSaver(configFromPreset('ultra'))
+  assert.equal(leaked.details.freezeAllAnimations.status, 'unverified')
+  assert.equal(leaked.details.freezeAllAnimations.passed, 0)
+
+  animations = []
+  canvas._computed.display = 'block'
+  const canvasLeak = exports.probePowerSaver(configFromPreset('ultra'))
+  assert.equal(canvasLeak.details.freezeAllAnimations.status, 'unverified')
+})
+
+test('sessionGlow probe rejects hidden running WAAPI beads and accepts paused ones', () => {
+  const style = map => ({ ...map, getPropertyValue: property => map[property] ?? '' })
+  const glow = { tagName: 'SPAN', _computed: { display: 'none' } }
+  const selector = '[data-session-panel-toggle] span[aria-hidden="true"] > span[data-active]'
+  const elements = new Map([[selector, [glow]]])
+  const target = { closest: query => (query.includes('span[aria-hidden="true"]') ? {} : null) }
+  let animations = [{ playState: 'running', effect: { target } }]
+  const { exports } = loadClientModule({
+    elements,
+    getAnimations: () => animations,
+    getComputedStyle: element => style(element?._computed ?? {}),
+  })
+  const config = normalizeConfig({ preset: 'off', sessionGlow: 'off' })
+  assert.equal(exports.probePowerSaver(config).details.sessionGlow.status, 'unverified')
+  animations = [{ playState: 'paused', effect: { target } }]
+  assert.equal(exports.probePowerSaver(config).details.sessionGlow.status, 'verified')
 })
 
 test('PowerSaver settings page renders configured/verified wording instead of claiming all rules are effective', () => {
@@ -237,10 +314,10 @@ test('PowerSaver settings page renders configured/verified wording instead of cl
   assert.ok(page)
   const tree = page({ view: 'page' })
   const text = JSON.stringify(tree)
-  assert.match(text, /已配置 5\/7 项样式规则/)
+  assert.match(text, /已配置 6\/8 项样式规则/)
   assert.match(text, /重新验证当前页面/)
-  assert.match(text, /当前页面已验证 0\/5 项优化命中/)
-  assert.doesNotMatch(text, /已生效 5\/7/)
+  assert.match(text, /当前页面已验证 0\/6 项优化命中/)
+  assert.doesNotMatch(text, /已生效 6\/8/)
 })
 
 test('client.js generates byte-for-byte identical CSS to lib/css.js and uses zero timers/observers', () => {
@@ -363,4 +440,124 @@ test('client.js decorates /power & /eco with popupSelect and renders Hero feedba
   cleanup?.()
   assert.equal(decorations.size, 0)
   assert.equal(slots.size, 0)
+})
+
+test('client SSE reconnects with bounded backoff after more than three errors and cleans up', () => {
+  class FakeEventSource {
+    static instances = []
+    constructor(url) {
+      this.url = url
+      this.listeners = new Map()
+      this.closed = false
+      FakeEventSource.instances.push(this)
+    }
+
+    addEventListener(type, listener) {
+      if (!this.listeners.has(type)) this.listeners.set(type, [])
+      this.listeners.get(type).push(listener)
+    }
+
+    emit(type, event) {
+      for (const listener of this.listeners.get(type) ?? []) listener(event)
+    }
+
+    close() {
+      this.closed = true
+    }
+  }
+  const scheduled = []
+  const delays = []
+  const { exports } = loadClientModule({
+    EventSource: FakeEventSource,
+    setTimeout: (fn, delay) => {
+      scheduled.push(fn)
+      delays.push(delay)
+      return scheduled.length
+    },
+    clearTimeout: () => {},
+  })
+  let cleanup
+  exports.apply({
+    slots: { inject: (_name, fn) => fn(), register: () => () => {} },
+    get: () => undefined,
+    on: () => () => {},
+    effect: (fn) => { cleanup = fn() },
+  })
+  assert.equal(FakeEventSource.instances.length, 1)
+  for (let i = 0; i < 4; i += 1) {
+    const current = FakeEventSource.instances.at(-1)
+    current.emit('error')
+    assert.equal(current.closed, true)
+    scheduled.shift()()
+    assert.equal(FakeEventSource.instances.length, i + 2, 'must keep reconnecting past the old 3-error limit')
+  }
+  assert.deepEqual(delays.slice(0, 4), [1000, 2000, 4000, 8000])
+
+  FakeEventSource.instances.at(-1).emit('open')
+  FakeEventSource.instances.at(-1).emit('error')
+  assert.equal(delays.at(-1), 1000, 'a successful open resets the backoff')
+
+  cleanup()
+  assert.equal(FakeEventSource.instances.at(-1).closed, true)
+  const count = FakeEventSource.instances.length
+  scheduled.shift()?.()
+  assert.equal(FakeEventSource.instances.length, count, 'a timer firing after cleanup must not reconnect')
+})
+
+test('glow guard pauses hidden session-panel WAAPI beads and restores native animate on cleanup', () => {
+  class Animation {
+    constructor(target) {
+      this.effect = { target }
+      this.playState = 'idle'
+      this.listeners = new Map()
+    }
+
+    play() {
+      this.playState = 'running'
+    }
+
+    pause() {
+      this.playState = 'paused'
+    }
+
+    addEventListener(type, listener) {
+      this.listeners.set(type, listener)
+    }
+
+    cancel() {
+      this.playState = 'idle'
+      this.listeners.get('cancel')?.()
+    }
+  }
+  class Element {}
+  Element.prototype.closest = function (selector) {
+    return this._glow && selector.includes('span[aria-hidden="true"]') ? {} : null
+  }
+  Element.prototype.animate = function () {
+    const animation = new Animation(this)
+    animation.play()
+    return animation
+  }
+  const ordinaryAnimate = Element.prototype.animate
+  const { exports } = loadClientModule({ Element, Animation })
+  let cleanup
+  exports.apply({
+    slots: { inject: () => () => {}, register: () => () => {} },
+    get: () => undefined,
+    on: () => () => {},
+    effect: (fn) => { cleanup = fn() },
+  })
+  const glowElement = new Element()
+  glowElement._glow = true
+  const ordinaryElement = new Element()
+  const glowAnimation = glowElement.animate()
+  assert.equal(glowAnimation.playState, 'paused')
+  const ordinaryAnimation = ordinaryElement.animate()
+  assert.equal(ordinaryAnimation.playState, 'running')
+  glowAnimation.play()
+  assert.equal(glowAnimation.playState, 'paused', 'controller play() must not resume suppressed glow')
+
+  cleanup()
+  assert.equal(Element.prototype.animate, ordinaryAnimate)
+  assert.equal(glowElement.animate().playState, 'running')
 })

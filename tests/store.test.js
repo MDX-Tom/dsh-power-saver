@@ -22,6 +22,7 @@ test('store loads default eco config when file does not exist and persists updat
     const saved = JSON.parse(await readFile(filePath, 'utf8'))
     assert.equal(saved.preset, 'ultra')
     assert.equal(saved.sidebarVibrancy, true)
+    assert.equal(saved.freezeAllAnimations, true)
 
     await store.update({ sidebarVibrancy: false })
     assert.equal(store.get().preset, 'custom')

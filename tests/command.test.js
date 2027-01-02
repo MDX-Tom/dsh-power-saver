@@ -41,6 +41,13 @@ test('/power slash command inspects status, switches presets, and toggles option
     const ultraRes = await handler({ rawInput: 'ultra' })
     assert.equal(ultraRes.kind, 'success')
     assert.equal(store.get().preset, 'ultra')
+    assert.equal(store.get().freezeAllAnimations, true)
+    assert.match(ultraRes.text, /全量动画冻结/)
+
+    const freezeRes = await handler({ rawInput: 'toggle freeze' })
+    assert.equal(freezeRes.kind, 'success')
+    assert.equal(store.get().freezeAllAnimations, false)
+    assert.equal(store.get().preset, 'custom')
 
     const toggleRes = await handler({ rawInput: 'toggle vibrancy' })
     assert.equal(toggleRes.kind, 'success')

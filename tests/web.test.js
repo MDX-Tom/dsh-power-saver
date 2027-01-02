@@ -82,6 +82,7 @@ test('web routes serve config, enforce DSH 0.3 ownerOnly auth, and broadcast SSE
     await routes.get(PRESET_ROUTE)(mockReq('POST', { preset: 'ultra' }), presetRes, ownerPeer)
     assert.equal(presetRes.status, 200)
     assert.equal(JSON.parse(presetRes.body).config.preset, 'ultra')
+    assert.equal(JSON.parse(presetRes.body).config.freezeAllAnimations, true)
     assert.match(sseRes.body, /"preset":"ultra"/)
 
     // Invalid preset returns 400

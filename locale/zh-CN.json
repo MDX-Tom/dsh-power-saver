@@ -1,9 +1,9 @@
 {
   "name": "前台节能降耗 (Power Saver)",
-  "description": "DeepSeek Harness 前台节能降耗插件 — 精准抑制任务运行期 APNG mask、32fps 扫光、120Hz 跑马灯/加载圈与高半径毛玻璃导致的 GPU/WindowServer 高功耗",
+  "description": "DeepSeek Harness 前台节能降耗插件 — 抑制 APNG mask、32fps 扫光、120Hz 跑马灯/加载圈、高半径毛玻璃以及 0.4 新增轮次轨道忙碌脉冲与 Canvas 动画，Ultra 提供全量 CSS 动画冻结兜底",
   "meta": {
     "title": "前台节能降耗 (dsh-power-saver)",
-    "description": "DeepSeek Harness 前台节能降耗插件 — 精准抑制任务运行期 APNG mask、32fps 扫光、120Hz 跑马灯/加载圈与高半径毛玻璃导致的 GPU/WindowServer 高功耗",
+    "description": "DeepSeek Harness 前台节能降耗插件 — 抑制 APNG mask、32fps 扫光、120Hz 跑马灯/加载圈、高半径毛玻璃以及 0.4 新增轮次轨道忙碌脉冲与 Canvas 动画，Ultra 提供全量 CSS 动画冻结兜底",
     "detail": "docs/DETAIL.zh.md"
   }
 }

@@ -32,6 +32,7 @@ Live process profiling (`ps -M` / `sample`) on the author's Apple Silicon machin
 2. **32 FPS dual-DOM `mask-image` sweep (`TextShimmer`)**: forces 32 GPU masked render passes per second across the running status row and active tool/reasoning rows.
 3. **120Hz multi-bead `mask: exclude` border glow (`SessionPanelToggle`)**: animates overlapping radial-gradient beads via Web Animations at full display refresh rate inside a composite ring mask.
 4. **120Hz 3-layer `StateDot` spinners + macOS `vibrancy: "sidebar"` + `blur(40px)` floating docks**: continuous 120Hz commits over translucent window surfaces keep both the GPU and `WindowServer` awake.
+5. **New foreground loops in DSH 0.4**: the active multi-turn rail uses an infinite `dsh-turn-mark-busy` opacity pulse on `aria-busy="true"`, and the home view adds a hover-animated title fish plus a click-triggered `[data-home-whale]` canvas `requestAnimationFrame` loop. Input pending/sending and connection indicators add more loops outside the original seven selectors, so Ultra could still submit compositor frames until the window was backgrounded.
 
 ---
 
@@ -41,7 +42,7 @@ Live process profiling (`ps -M` / `sample`) on the author's Apple Silicon machin
   <thead>
     <tr>
       <th align="center">🎛️ Interactive Quick Picker (<code>/power</code>)</th>
-      <th align="center">📊 Live Switch &amp; 7-Item Status Readout</th>
+      <th align="center">📊 Live Switch &amp; Status Readout (DSH 0.4 UI)</th>
     </tr>
   </thead>
   <tbody>
@@ -55,10 +56,10 @@ Live process profiling (`ps -M` / `sample`) on the author's Apple Silicon machin
     </tr>
     <tr>
       <td align="center">
-        <sub><b>Works in both blank new chats and active chats</b>: Press Enter on <code>/power</code> to open DSH's native picker for presets and all 7 toggles, with solid opaque menu surfaces even when backdrop blur is off</sub>
+        <sub><b>Works in both blank new chats and active chats</b>: Press Enter on <code>/power</code> to open DSH's native picker for presets and all 8 toggles, with solid opaque menu surfaces even when backdrop blur is off</sub>
       </td>
       <td align="center">
-        <sub><b>Zero-restart style-layer updates</b>: Run <code>/power status | eco | ultra | off | toggle &lt;option&gt;</code> to switch presets or inspect the 7 configured optimizations; the settings page verifies which effects actually match the current page</sub>
+        <sub><b>Zero-restart style-layer updates</b>: Run <code>/power status | eco | ultra | off | toggle &lt;option&gt;</code> to switch presets or inspect the 8 configured optimizations; the settings page verifies which effects actually match the current page</sub>
       </td>
     </tr>
   </tbody>
@@ -70,8 +71,8 @@ Live process profiling (`ps -M` / `sample`) on the author's Apple Silicon machin
 
 | Preset | Behavior |
 | :--- | :--- |
-| **`eco` (Default)** | Replaces APNG whale mask with built-in static SVG, disables `TextShimmer`, `SessionPanelToggle` border glow, and 40px `backdrop-filter` blur; throttles `StateDot` spinners from 120Hz down to 8fps (`steps(12, end)`); keeps macOS sidebar vibrancy intact. |
-| **`ultra`** | Freezes all running-state animations, flattens macOS sidebar vibrancy to opaque theme fills, and disables secondary/third-party paint-heavy pulses for maximum battery life. |
+| **`eco` (Default)** | Replaces APNG whale mask with built-in static SVG, disables `TextShimmer`, pauses the hidden `SessionPanelToggle` glow Web Animations, disables all backdrop blur and the new DSH 0.4 secondary pulses; throttles `StateDot` spinners from 120Hz down to 8fps (`steps(12, end)`); keeps macOS sidebar vibrancy intact. |
+| **`ultra`** | Freezes all known running-state animations and adds a catch-all CSS animation/transition freeze, hides the 0.4 home whale canvas, flattens macOS sidebar vibrancy and all backdrop filters to opaque fills for maximum battery life. |
 | **`off`** | Removes all style overrides immediately so you can A/B compare power consumption in Activity Monitor. |
 
 | Option | Values | Notes |
@@ -83,10 +84,13 @@ Live process profiling (`ps -M` / `sample`) on the author's Apple Silicon machin
 | `backdropBlur` | `true` = blur **disabled** / `false` | boolean options mean "optimization on"; key names kept for config compatibility |
 | `sidebarVibrancy` | `true` = sidebar **flattened** / `false` | |
 | `extraAnimations` | `true` = secondary animations **stopped** / `false` | |
+| `freezeAllAnimations` | `true` = catch-all CSS animation/transition freeze + home canvas hidden / `false` | takes precedence when combined manually with low-fps modes |
 
-**Compatibility**: adaptation and verification target is DSH desktop `0.4.0-rc.1` (`engines.dsh: ^0.4.0-rc.1`). The host layer keeps the Cordis 4 root and owner-only route compatibility handling; earlier DSH releases are excluded by `engines.dsh` and are not regression-tested. The main 0.4 DOM anchors were checked against the installed source, but runtime visual/power behavior has not been regression-tested in the GUI. The settings page includes a **Verify current page** action that counts only options whose computed style actually matches; runtime behavior still depends on a little DOM structure (`:has()`, `span:first-child`).
+**Compatibility**: adaptation and verification target is DSH desktop `0.4.0-rc.2` (`engines.dsh: ^0.4.0-rc.2`). The host layer keeps the Cordis 4 root and owner-only route compatibility handling; earlier DSH releases are excluded by `engines.dsh` and are not regression-tested. The 0.4.0-rc.2 DOM anchors were checked against the installed source and verified with the runtime probe on a live page: `StateDot`, all-element backdrop blur removal, macOS sidebar flattening and the catch-all animation freeze matched, with zero `getAnimations()` entries reported while the page was idle. The settings page includes a **Verify current page** action that counts only options whose computed style actually matches; runtime behavior still depends on a little DOM structure (`:has()`, `span:first-child`).
 
 **Consistency**: `lib/config.js` + `lib/css.js` are the single implementation; `lib/client.js` embeds a generated copy (`npm run sync:client`) that tests and CI verify. Config writes are serialized and committed only after they reach disk; a failed save rolls the UI back. A corrupt config file is moved to `power-saver.json.corrupt-<timestamp>` and logged. Routes require the owner peer (loopback only on hosts that pass none) and JSON content type for writes.
+
+**Hidden WAAPI guard**: with `sessionGlow=off`, the plugin not only hides the DSH 0.4 glow track with CSS but also pauses the four infinite Web Animations the controller keeps `running` inside that hidden track, blocking later `play()` calls. Switching back to `native` resumes them; plugin disposal restores the original `Element.prototype.animate` and `Animation.prototype.play`.
 
 ---
 
@@ -118,14 +122,14 @@ pnpm add "link:/path/to/dsh-power-saver"
 
 ## Usage
 
-- **Settings UI**: Open **Settings → Plugins → 前台节能降耗 (Power Saver)** and its configure entry (DSH 0.4 row configuration) to switch presets or toggle each of the 7 optimizations live with zero restart.
+- **Settings UI**: Open **Settings → Plugins → 前台节能降耗 (Power Saver)** and its configure entry (DSH 0.4 row configuration) to switch presets or toggle each of the 8 optimizations live with zero restart.
 - **Slash Commands (works in both blank new conversations and active chats)**: Type `/power` (or its exact alias `/eco`, same arguments) in any chat composer:
   - Bare `/power` (or picking `/power` from the `/` menu): opens DSH's native `popupSelect` picker right above the composer
   - `/power status` (automatically shows a dismissible overlay card above the Hero composer in blank new conversations)
   - `/power eco`
   - `/power ultra`
   - `/power off`
-  - `/power toggle <whale|shimmer|glow|dot|blur|vibrancy|extra>`
+  - `/power toggle <whale|shimmer|glow|dot|blur|vibrancy|extra|freeze>` (`freeze` = catch-all animation freeze)
 
 ---
 

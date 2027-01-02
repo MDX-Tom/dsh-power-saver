@@ -4,9 +4,11 @@
  * Eliminates high GPU, Raster-Worker, and WindowServer power drain during active
  * foreground tasks by neutralizing or rate-limiting running-state animations
  * (20fps APNG mask, 32fps TextShimmer mask-image, 120Hz SessionPanelToggle border
- * glow, 120Hz StateDot layers, 40px backdrop-filter blur, and macOS vibrancy).
+ * glow, 120Hz StateDot layers, 40px backdrop-filter blur, macOS vibrancy,
+ * DSH 0.4 turn-rail busy pulse, hero fish/canvas decoration, and other motion).
  *
- * Zero polling, zero MutationObservers, zero background timers.
+ * Zero polling, zero MutationObservers, zero rAF loops; the client reconnect
+ * timer exists only while its passive SSE stream is disconnected.
  * @module dsh-power-saver
  */
 
